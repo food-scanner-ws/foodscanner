@@ -1,6 +1,8 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  output: 'standalone',
+  // Vercel needs the default output; 'standalone' is only for the Docker runner
+  // (frontend/Dockerfile copies .next/standalone). VERCEL=1 is set by Vercel builds.
+  output: process.env.VERCEL ? undefined : 'standalone',
   images: {
     remotePatterns: [
       {
