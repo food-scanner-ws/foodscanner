@@ -1,0 +1,75 @@
+version: '3.8'
+
+services:
+  frontend:
+    build: ./frontend
+    ports:
+      - '3000:3000'
+    environment:
+      - NEXT_PUBLIC_API_URL=http://backend:8000
+    depends_on:
+      backend:
+        condition: service_started
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3000"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  backend:
+    build: ./backend
+    ports:
+      - '8000:8000'
+    environment:
+      - DATABASE_URL=sqlite:///./data/foodscanner.db
+      - SECRET_KEY=${SECRET_KEY}
+      - INFERENCE_URL=http://inference:8001
+      - SMTP_HOST=${SMTP_HOST}
+      - SMTP_PORT=${SMTP_PORT}
+      - SMTP_USERNAME=${SMTP_USERNAME}
+      - SMTP_PASSWORD=${SMTP_PASSWORD}
+      - REPORT_EMAIL=${REPORT_EMAIL}
+      - CORS_ORIGINS=http://localhost:3000,http://frontend:3000
+      - IMAGE_RETENTION=${IMAGE_RETENTION:-delete}
+    volumes:
+      - backend_data:/app/data
+      - upload_images:/app/uploads
+    depends_on:
+      inference:
+        condition: service_started
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  inference:
+    build: ./inference
+    ports:
+      - '8001:8001'
+    environment:
+      - MODEL_TYPE=${MODEL_TYPE:-mock}
+      - MODEL_DEVICE=${MODEL_DEVICE:-cpu}
+    volumes:
+      - model_cache:/app/model_cache
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8001/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    # Uncomment the following section to enable GPU acceleration if you have NVIDIA GPUs
+    # deploy:
+    #   resources:
+    #     reservations:
+    #       devices:
+    #         - driver: nvidia
+    #           count: all
+    #           capabilities: [gpu]
+
+volumes:
+  backend_data:
+  upload_images:
+  model_cache:
